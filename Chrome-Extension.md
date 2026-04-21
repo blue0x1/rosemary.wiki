@@ -19,7 +19,8 @@ The Rosemary icon will appear in the browser toolbar.
 
 Click the extension icon to open the popup. On first use you will be prompted to enter:
 
-- **Server URL**: e.g. `http://<server-ip>:1024`
+- **Server IP**: e.g. `192.168.1.1` `localhost`
+- **Port**: e.g. `1024`
 - **Key**: your AES-256 base64url key
 
 The extension authenticates via `POST /api/v1/auth` and stores the Bearer token in `chrome.storage.local`. You stay logged in until the token expires or you log out.
