@@ -3,6 +3,13 @@
 The server exposes a REST API under `/api/v1/`. All endpoints except `/api/v1/auth` require a Bearer token.
 
 ---
+## API Documentation
+Complete endpoint documentation with examples is available at:
+
+```
+http://<server>:1024/docs
+```
+> This page lists all available API endpoints, request/response formats, and usage examples.
 
 ## Authentication
 
