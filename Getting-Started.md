@@ -78,17 +78,17 @@ sudo rosemary
 OR with specified key
 
 ```bash
-sudo rosemary -k <your-base64-key>
+sudo rosemary -key <your-base64-key>
 ```
 
 **Windows (requires Administrator):**
 
 ```
-rosemary-windows-amd64.exe -k <your-base64-key>
+rosemary-windows-amd64.exe
 ```
 OR with specified key
 ```
-rosemary-windows-amd64.exe -k <your-base64-key>
+rosemary-windows-amd64.exe -key <your-base64-key>
 ```
 
 The server starts on the following default ports:
