@@ -64,6 +64,43 @@ On Unix this re-executes the binary with `setsid` and stdio redirected to `/dev/
 ```bash
 ./agent-linux-amd64 -c agent.json
 ```
+---
+
+## PowerShell Agent (Invoke-Rosemary)
+
+`Invoke-Rosemary.ps1` is a pure PowerShell agent with **zero external dependencies**.
+
+```powershell
+# Import
+. .\Invoke-Rosemary.ps1
+
+# Help
+Invoke-Rosemary -Help
+
+# Agent mode (connects to server)
+Invoke-Rosemary -Mode agent -Server 192.168.1.10:1024 -Key YOUR_KEY
+
+# Bind mode (server connects to agent)
+Invoke-Rosemary -Mode agent-bind -Listen 0.0.0.0:9001 -Key YOUR_KEY
+
+# Run silently in background (hidden window)
+Invoke-Rosemary -Mode agent -Server 192.168.1.10:1024 -Key YOUR_KEY -Background
+
+# Verbose output for diagnostics
+Invoke-Rosemary -Mode agent -Server 192.168.1.10:1024 -Key YOUR_KEY -Verbose
+```
+
+| Parameter | Description |
+| --- | --- |
+| `-Help` | Show usage information |
+| `-Key` | Base64 encryption key - must match the server |
+| `-Mode` | `agent` (outbound) or `agent-bind` (inbound) |
+| `-Server` | Server address `host:port` - required in agent mode |
+| `-Listen` | Bind address for agent-bind mode (default `0.0.0.0:9001`) |
+| `-Background` | Relaunch as a hidden background process and return immediately |
+| `-Verbose` | Show connection and session diagnostic output |
+
+**Feature Parity:** All features from the Go agent are available: TCP/UDP forwarding, DNS resolution, ICMP ping and proxy, port scanning, ping sweep, subnet discovery, internet detection, heartbeat with auto-reconnect, and bind mode. Encryption uses AES-256-GCM implemented directly in PowerShell with no external crypto libraries required.
 
 ---
 
