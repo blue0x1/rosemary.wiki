@@ -45,7 +45,7 @@ Or download pre-built binaries from the [Releases](https://github.com/blue0x1/ro
 | --- | --- |
 | [Getting Started](Getting-Started) | Installation, first agent, config examples |
 | [Architecture](Architecture) | Transport layer, yamux stack, OS-level interception |
-| [Agent](Agent) | Modes, CLI flags, subnet discovery, reconnect |
+| [Agent](Agent) | Modes, CLI flags, Invoke-Rosemary, subnet discovery, reconnect |
 | [Server](Server) | Proxy listeners, iptables rules, WinDivert, REPL |
 | [Protocol](Protocol) | Message types, encryption scheme, framing |
 | [REST API](REST-API) | All endpoints, token scopes, examples |
