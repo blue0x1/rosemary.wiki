@@ -63,7 +63,12 @@ Or download pre-built binaries from the [Releases](https://github.com/blue0x1/ro
 **1. Start the server (requires root/admin):**
 
 ```bash
-sudo rosemary -k <base64-key>
+sudo rosemary
+```
+or specify a key
+
+```bash
+sudo rosemary -key <base64-key>
 ```
 
 **2. Run an agent on the remote host:**
@@ -71,8 +76,13 @@ sudo rosemary -k <base64-key>
 ```bash
 ./agent-linux-amd64 -s <server-ip>:1024 -k <base64-key>
 ```
+**3. PowerShell Agent:**
 
-**3. Open the dashboard:**
+```powershell
+Invoke-Rosemary -Mode agent -Server <server-ip>:1024 -Key <base64-key>
+```
+
+**4. Open the dashboard:**
 
 ```
 http://<server-ip>:1024
