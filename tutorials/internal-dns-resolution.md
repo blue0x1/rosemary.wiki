@@ -79,11 +79,7 @@ operator → :5300 (Rosemary DNS proxy) → QUIC → agent → agent's system re
 
 ### Step 3 - Verify Which Agent Answered
 
-Run a few queries with the dashboard or REPL open. The proxy logs which agent supplied each answer:
-
-```
-rosemary> tail dns
-```
+The Rosemary server logs every intercepted query and which agent (or fallback resolver) supplied the answer. Watch the server's stdout / log file while you run lookups from the operator:
 
 ```
 [dns] dc01.corp.local         A     192.168.10.10   answered by agent-2 (3ms)
@@ -125,19 +121,6 @@ The query is intercepted, sent to the agent that owns `192.168.10.0/24`, and ans
 
 ***
 
-### Step 6 - Resolve via the REST API
-
-Sometimes you want to ask a *specific* agent for a name (without hoping the race lands on the right one). Use the REPL through the REST CLI endpoint:
-
-```bash
-curl -s -X POST $ROSEMARY/api/v1/cli \
-  -H "Authorization: Bearer $ROSEMARY_TOKEN" \
-  -H "Content-Type: application/json" \
-  -d '{"command":"resolve agent-2 dc01.corp.local"}' | jq
-```
-
-***
-
 ### Troubleshooting
 
 **Lookups time out or return `SERVFAIL`**
@@ -158,11 +141,7 @@ Rosemary uses the agent's resolver as the source of truth. If `nslookup dc01.cor
 
 **Wrong agent answers an ambiguous name**
 
-Use the SOCKS5-per-agent pattern in Step 4, or pin a hostname explicitly:
-
-```
-rosemary> resolve-pin gitlab.local agent-2
-```
+The DNS proxy returns whichever agent answers first; there is no built-in way to pin a hostname to a specific agent. Use the SOCKS5-per-agent pattern from Step 4 instead: start a SOCKS5 proxy on the agent you want, and have your client resolve through it with `--socks5-hostname`.
 
 ***
 
