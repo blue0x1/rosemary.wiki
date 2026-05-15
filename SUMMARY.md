@@ -27,3 +27,4 @@
 * [Using Rosemary with Burp Suite](tutorials/using-rosemary-with-burp-suite.md)
 * [REST API Automation](tutorials/rest-api-automation.md)
 * [Internal DNS Resolution through an Agent](tutorials/internal-dns-resolution.md)
+* [Active Directory Enumeration through Rosemary](tutorials/active-directory-enumeration.md)
