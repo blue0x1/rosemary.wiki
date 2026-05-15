@@ -43,26 +43,28 @@ export ROSEMARY=http://operator.local:1024
 
 ### Step 2 - Create a Scoped, Time-Boxed Token
 
-The bootstrap token from `/auth` has full access. For automation, mint a narrower one. `read` is enough for inventory scripts; `write` is needed for forwards and SOCKS5; `admin` is needed for token/settings management.
+The bootstrap token from `/auth` has full access. For automation, mint a narrower one. `read` is enough for inventory scripts; `write` is needed for forwards and SOCKS5; `admin` is needed for token/settings management. See [Token Scopes & Endpoint Mapping](token-scope-mapping.md) for the full endpoint table.
 
 ```bash
 curl -s -X POST $ROSEMARY/api/v1/tokens \
   -H "Authorization: Bearer $ROSEMARY_TOKEN" \
   -H "Content-Type: application/json" \
-  -d '{"scope":"write","ttl_minutes":480}' | jq
+  -d '{"name":"ci-deploy","permissions":["write"],"ttl_hours":8}' | jq
 ```
 
 Response:
 
 ```json
 {
+  "id": "Hd71xCqK",
   "token": "tun_a1b2c3...",
-  "scope": "write",
+  "name": "ci-deploy",
+  "permissions": ["write"],
   "expires_at": "2026-05-15T16:00:00Z"
 }
 ```
 
-Store the new token in your CI secret store; revoke with `DELETE /api/v1/tokens` when the job ends.
+Store the new token in your CI secret store; revoke with `POST /api/v1/tokens/revoke` (body `{"id":"Hd71xCqK"}`) when the job ends.
 
 ***
 
