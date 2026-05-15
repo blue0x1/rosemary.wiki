@@ -23,7 +23,7 @@ Rosemary's transparent mode solves all of this at once:
 ### Prerequisites
 
 * A Rosemary agent connected on a host that can reach the DC (joined to the domain is ideal but not required)
-* Operator machine running Linux with the server (root)
+* Operator machine running the Rosemary server with root / Administrator privileges (Linux, FreeBSD, OpenBSD, macOS, or Windows)
 * Valid domain credentials (low-privilege user is enough for most enumeration)
 * The internal DNS resolver reachable through the agent (the domain controller almost always is)
 
