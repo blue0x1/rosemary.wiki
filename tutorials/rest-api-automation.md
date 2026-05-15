@@ -236,9 +236,119 @@ for a in r.agents():
 
 ***
 
+### Step 10 - Pipe Events to Telegram, Slack, and Discord
+
+Rosemary has no built-in webhook — but the REST API + a tiny watchdog script gives you the same thing. Poll `/api/v1/agents` every 2–5 minutes, diff against the last snapshot, and POST to your chat platform when a **new** agent shows up.
+
+#### Telegram
+
+Create a bot with [@BotFather](https://t.me/BotFather), grab the `BOT_TOKEN`, and message your bot once so you can resolve your `CHAT_ID`:
+
+```bash
+curl -s "https://api.telegram.org/bot$BOT_TOKEN/getUpdates" | jq '.result[-1].message.chat.id'
+```
+
+Send a notification:
+
+```bash
+TG_BOT_TOKEN="123456:ABC..."
+TG_CHAT_ID="987654321"
+
+curl -s "https://api.telegram.org/bot$TG_BOT_TOKEN/sendMessage" \
+  -d chat_id="$TG_CHAT_ID" \
+  --data-urlencode text="🌹 New Rosemary agent: agent-2 (linux, 192.168.10.0/24)" \
+  -d parse_mode="Markdown"
+```
+
+#### Slack
+
+Add an **Incoming Webhook** to a channel ([slack.com/apps](https://slack.com/apps/A0F7XDUAZ)) and copy the URL:
+
+```bash
+SLACK_URL="https://hooks.slack.com/services/T000/B000/XXX"
+
+curl -s -X POST "$SLACK_URL" \
+  -H "Content-Type: application/json" \
+  -d '{"text":":rose: New Rosemary agent: *agent-2* (linux, `192.168.10.0/24`)"}'
+```
+
+#### Discord
+
+In Server Settings → Integrations → Webhooks, create a webhook and copy the URL:
+
+```bash
+DISCORD_URL="https://discord.com/api/webhooks/000/XXX"
+
+curl -s -X POST "$DISCORD_URL" \
+  -H "Content-Type: application/json" \
+  -d '{"content":"🌹 **New Rosemary agent**: agent-2 (linux, `192.168.10.0/24`)"}'
+```
+
+#### Putting It Together — A Watchdog
+
+The script below fetches `/api/v1/agents` on a fixed interval (`INTERVAL`, default 300s = 5 minutes), remembers which agent IDs it has already seen, and only fires a notification the first time a new agent appears. It needs nothing more than a `read`-scope token.
+
+```bash
+#!/usr/bin/env bash
+# rosemary-watchdog.sh — notify Telegram/Slack/Discord on every new agent
+set -euo pipefail
+: "${ROSEMARY:?}" "${ROSEMARY_TOKEN:?}"
+: "${TG_BOT_TOKEN:=}" "${TG_CHAT_ID:=}"
+: "${SLACK_URL:=}" "${DISCORD_URL:=}"
+INTERVAL="${INTERVAL:-300}"      # poll every 5 minutes; set to 120 for 2 minutes
+STATE_FILE="${STATE_FILE:-/var/lib/rosemary-watchdog/seen.txt}"
+
+mkdir -p "$(dirname "$STATE_FILE")"
+touch "$STATE_FILE"
+
+notify() {
+  local msg=$1
+  if [ -n "$TG_BOT_TOKEN" ] && [ -n "$TG_CHAT_ID" ]; then
+    curl -s "https://api.telegram.org/bot$TG_BOT_TOKEN/sendMessage" \
+      -d chat_id="$TG_CHAT_ID" --data-urlencode text="$msg" >/dev/null || true
+  fi
+  [ -n "$SLACK_URL" ]   && curl -s -X POST "$SLACK_URL"   -H "Content-Type: application/json" \
+    -d "$(jq -nc --arg t "$msg" '{text:$t}')"     >/dev/null || true
+  [ -n "$DISCORD_URL" ] && curl -s -X POST "$DISCORD_URL" -H "Content-Type: application/json" \
+    -d "$(jq -nc --arg t "$msg" '{content:$t}')" >/dev/null || true
+}
+
+while true; do
+  AGENTS=$(curl -sf -H "Authorization: Bearer $ROSEMARY_TOKEN" \
+    "$ROSEMARY/api/v1/agents" || echo "[]")
+
+  echo "$AGENTS" | jq -c '.[]' | while read -r row; do
+    id=$(jq -r .id <<<"$row")
+    if ! grep -qx "$id" "$STATE_FILE"; then
+      os=$(jq -r .os <<<"$row")
+      subs=$(jq -r '.subnets | join(", ")' <<<"$row")
+      notify "🌹 New Rosemary agent: $id ($os — $subs)"
+      echo "$id" >> "$STATE_FILE"
+    fi
+  done
+
+  sleep "$INTERVAL"
+done
+```
+
+Run it once and leave it under systemd or `nohup`:
+
+```bash
+ROSEMARY=http://operator.local:1024 \
+ROSEMARY_TOKEN=tun_xxx \
+TG_BOT_TOKEN=123456:ABC... TG_CHAT_ID=987654321 \
+INTERVAL=120 \
+./rosemary-watchdog.sh
+```
+
+The state file is the single source of truth — delete a line to "forget" an agent and get re-notified on its next appearance; delete the whole file to re-announce everything currently connected.
+
+***
+
 ### Key Points
 
 * Always derive a scoped, short-TTL token for automation — don't bake the server key into scripts
 * `/api/v1/cli` is the escape hatch for any REPL command without a dedicated endpoint
 * The dashboard WebSocket is the right tool when you need push instead of polling
 * All write endpoints are idempotent enough to safely re-run on connect events
+* Rosemary ships no native webhook — but a 30-line polling script can fan events out to Telegram, Slack, Discord, or anything else with an HTTP endpoint
