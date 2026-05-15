@@ -4,56 +4,38 @@
 
 _Advanced · 20 minutes_
 
-Rosemary's REST API is gated by three permission scopes - `read`, `write`, `admin` - enforced by the `apiTokenMiddleware` in `rosemary/main.go`. This tutorial maps every `/api/v1/...` endpoint to the exact scope it requires, shows how tokens are created with multiple scopes, and how `admin` acts as a superset.
+Rosemary's REST API is gated by three permission scopes - `read`, `write`, `admin`. This tutorial maps every `/api/v1/...` endpoint to the exact scope it requires, shows how tokens are created with multiple scopes, and how `admin` acts as a superset.
 
 ***
 
 ### How the Middleware Decides
 
-The check in `apiTokenMiddleware` is:
-
-```go
-for _, need := range perms {
-    for _, have := range tok.Permissions {
-        if have == "admin" || have == need {
-            allowed = true
-        }
-    }
-}
-```
-
-Two consequences worth understanding:
+Two rules worth understanding upfront:
 
 * A token holding `admin` passes **every** scope check, even on `read`-only endpoints. There is no "least privilege" override - `admin` is a superset.
 * A token is created with a **list** of permissions, not a single scope. `["read","write"]` is a perfectly valid combination that gives the same access as a write token, plus the explicit ability to read.
 
-Expired tokens are deleted on first access after `ExpiresAt`. `LastUsedAt` is updated on every successful authentication - useful for spotting tokens that have gone cold.
+Expired tokens are evicted on the first request that arrives after `expires_at`. `last_used_at` is updated on every successful authentication - useful for spotting tokens that have gone cold.
 
 ***
 
-### The Token Struct
+### Token Fields
 
-From `rosemary/main.go`:
+Every token carries:
 
-```go
-type APIToken struct {
-    ID          string     `json:"id"`
-    Token       string     `json:"token,omitempty"`
-    Name        string     `json:"name"`
-    CreatedAt   time.Time  `json:"created_at"`
-    LastUsedAt  time.Time  `json:"last_used_at,omitempty"`
-    ExpiresAt   *time.Time `json:"expires_at,omitempty"`
-    Permissions []string   `json:"permissions"`
-}
-```
-
-`Token` is only included in the create response - subsequent list responses omit it. The `ID` is a short opaque identifier you use to revoke or look the token up later.
+| Field          | Meaning                                                      |
+| -------------- | ------------------------------------------------------------ |
+| `id`           | Short opaque identifier; use this to revoke or look up a token |
+| `token`        | The raw Bearer value; only returned on creation, never on list |
+| `name`         | Human label, max 64 chars                                    |
+| `created_at`   | ISO timestamp                                                |
+| `last_used_at` | ISO timestamp of last successful auth                        |
+| `expires_at`   | ISO timestamp; absent means no expiry                        |
+| `permissions`  | Array of scopes (`read`, `write`, `admin`)                   |
 
 ***
 
 ### Full Endpoint → Scope Table
-
-The middleware is wired up in `registerRoutes`. Verified mapping:
 
 | Endpoint                              | Method      | Required Scope |
 | ------------------------------------- | ----------- | -------------- |
@@ -103,7 +85,7 @@ Treat this like the root password. The next step should be to mint scoped tokens
 
 ### Creating Scoped Tokens
 
-`POST /api/v1/tokens` requires `admin`. Body shape (verified against `handleAPITokenCreate`):
+`POST /api/v1/tokens` requires `admin`. Body shape:
 
 ```json
 {
@@ -113,7 +95,7 @@ Treat this like the root password. The next step should be to mint scoped tokens
 }
 ```
 
-Field rules from the source:
+Field rules:
 
 * `name` - required, max 64 chars
 * `permissions` - array; invalid entries silently dropped; if empty after filtering, defaults to `["read"]`
