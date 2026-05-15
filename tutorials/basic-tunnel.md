@@ -12,7 +12,7 @@ This tutorial walks through setting up a transparent tunnel between your machine
 | ---------------- | --------------------------------------------------- | --------------- |
 | Operator machine | Root or Administrator access                        | Runs the server |
 | Remote host      | Any shell access                                    | Runs the agent  |
-| Connectivity     | Agent must be able to reach the server on port 1024 | -               |
+| Connectivity     | Agent must reach the server on `2048/udp` (QUIC); dashboard/API on `1024/tcp` | -               |
 
 ***
 
@@ -29,7 +29,7 @@ On first run, Rosemary auto-generates an encryption key and prints everything yo
 ```
 2026/04/24 10:00:00 Server login key: xK9mP2qL...base64...==
 2026/04/24 10:00:00 Dashboard: http://0.0.0.0:1024
-2026/04/24 10:00:00 Agent WebSocket endpoint: /ws
+2026/04/24 10:00:00 Agent transport (QUIC): 0.0.0.0:2048/udp
 ```
 
 **Copy the key.** You will need it when you deploy the agent.
@@ -59,18 +59,18 @@ scp agent-linux-amd64 user@remote-host:/tmp/
 Then connect to the remote host and run the agent:
 
 ```bash
-./agent-linux-amd64 -s <your-server-ip>:1024 -k YOUR_BASE64_KEY
+./agent-linux-amd64 -s <your-server-ip>:2048 -k YOUR_BASE64_KEY
 ```
 
 To run it silently in the background and keep it running after you close your session:
 
 ```bash
-./agent-linux-amd64 -s <your-server-ip>:1024 -k YOUR_BASE64_KEY -b
+./agent-linux-amd64 -s <your-server-ip>:2048 -k YOUR_BASE64_KEY -b
 ```
 
 When the agent starts it will:
 
-1. Connect to your server over WebSocket
+1. Connect to your server over QUIC (UDP)
 2. Complete the authentication handshake using the shared key
 3. Discover all local subnets from its network interfaces
 4. Register with the server and receive an agent ID
@@ -208,10 +208,16 @@ rosemary> routes
 
 **Agent keeps disconnecting**
 
-Verify that port 1024 is reachable from the agent machine and no firewall is blocking WebSocket connections. Try connecting manually to confirm:
+Verify that `2048/udp` is reachable from the agent machine and no firewall is blocking outbound UDP. You can sanity-check the dashboard with TCP:
 
 ```bash
 curl http://<server-ip>:1024
+```
+
+And probe the QUIC port with `nc` (a response is not expected, but a hard "port unreachable" indicates the agent transport is being blocked):
+
+```bash
+nc -uvz <server-ip> 2048
 ```
 
 **DNS is not resolving remote hostnames**

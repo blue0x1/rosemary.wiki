@@ -98,7 +98,7 @@ curl http://127.0.0.1:13389
 The connection flows:
 
 1. You → Server:13389
-2. Server → Agent via WebSocket
+2. Server → Agent via QUIC (UDP)
 3. Agent → 127.0.0.1:3389
 
 ***
