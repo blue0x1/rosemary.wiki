@@ -22,7 +22,6 @@ sudo rosemary -config server.json
 | `udp_port` | int | 1081 | UDP TPROXY port |
 | `dns_port` | int | 5300 | DNS intercept proxy port |
 | `session_idle_minutes` | int | 30 | Dashboard session idle timeout in minutes |
-| `ws_path` | string | `/ws` | WebSocket endpoint path for agent connections |
 
 ### Example
 
@@ -33,10 +32,11 @@ sudo rosemary -config server.json
   "tcp_port": 1080,
   "udp_port": 1081,
   "dns_port": 5300,
-  "session_idle_minutes": 30,
-  "ws_path": "/ws"
+  "session_idle_minutes": 30
 }
 ```
+
+The QUIC agent transport port defaults to `2048/udp` and is configured with the server `-agent-port` flag.
 
 ---
 
@@ -53,7 +53,7 @@ Pass a config file with `-c`:
 | Field | Type | Default | Description |
 | --- | --- | --- | --- |
 | `key` | string | required | Base64url-encoded 32-byte AES-256 key |
-| `server_addr` | string | required | Server address, e.g. `<ip>:1024` |
+| `server_addr` | string | required | Server agent transport address, e.g. `<ip>:2048` |
 | `mode` | string | `agent` | `agent` for outbound connect, `agent-bind` for listen mode |
 
 ### Example (standard mode)
@@ -61,7 +61,7 @@ Pass a config file with `-c`:
 ```json
 {
   "key": "your-base64url-32-byte-key-here",
-  "server_addr": "<server-ip>:1024",
+  "server_addr": "<server-ip>:2048",
   "mode": "agent"
 }
 ```
@@ -74,6 +74,8 @@ Pass a config file with `-c`:
   "mode": "agent-bind"
 }
 ```
+
+Bind-mode listen address is set with the `-l` flag. The default is `0.0.0.0:9001`.
 
 ---
 

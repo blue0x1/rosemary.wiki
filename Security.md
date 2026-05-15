@@ -15,14 +15,11 @@ All communication between the server and agents is encrypted with AES-256-GCM.
 
 ## Agent Authentication
 
-When an agent connects over WebSocket, a challenge-response handshake runs before any data flows or subnets are registered:
+Outbound Go agents connect over QUIC/UDP. The TLS certificate material is derived from the shared key and the client verifies the expected certificate. The agent then sends an HMAC authentication token derived from the same key before registration.
 
-1. Server generates a random nonce and encrypts it with the shared key
-2. Server sends the encrypted nonce to the agent
-3. Agent decrypts the nonce and re-encrypts it back to the server
-4. Server verifies the response matches the original nonce
+Bind-mode agents use length-prefixed AES-GCM frames over TCP. A bind agent registers only after the server can decrypt valid messages using the shared key.
 
-If verification fails the connection is closed immediately. An attacker without the key cannot pass this handshake.
+If authentication or decryption fails, the connection is closed immediately. An attacker without the key cannot register as an agent.
 
 ---
 
@@ -56,13 +53,13 @@ To limit abuse from compromised or rogue agents:
 
 - Maximum 5 simultaneous connections per source IP
 - Maximum 100 total connected agents
-- Per-IP rate limiting on new WebSocket connections
+- Per-IP rate limiting on new agent transport connections
 
 ---
 
 ## Privilege Separation
 
-- **Agents** run without any special privileges. They only need outbound network access to the server.
+- **Agents** run without any special privileges. Standard mode needs outbound UDP access to the server agent port, default `2048`.
 - **The server** requires root on Linux/macOS (for iptables and raw sockets) or Administrator on Windows (for WinDivert).
 
 Never run agents with elevated privileges unless your specific use case requires it.

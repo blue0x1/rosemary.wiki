@@ -9,12 +9,12 @@ This page covers how to install and run Rosemary for the first time, from downlo
 **Server:**
 - Linux, Windows, or macOS
 - Root or Administrator privileges (required for kernel-level interception)
-- Ports 1024, 1080, 1081, 5300 available (all configurable)
+- Ports 1024, 2048/udp, 1080, 1081, 5300 available
 
 **Agent:**
 - Linux, Windows, macOS, FreeBSD, or OpenBSD
 - No root required
-- Outbound access to the server on port 1024
+- Outbound UDP access to the server agent port, default 2048
 
 ---
 
@@ -96,6 +96,7 @@ The server starts on the following default ports:
 | Service | Port |
 | --- | --- |
 | Web dashboard and REST API | 1024 |
+| QUIC agent transport | 2048/udp |
 | TCP transparent proxy | 1080 |
 | UDP transparent proxy | 1081 |
 | DNS proxy | 5300 |
@@ -115,11 +116,11 @@ The default login uses the AES key as the password.
 Copy the agent binary to the remote host and run:
 
 ```bash
-./agent-linux-amd64 -s <server-ip>:1024 -k <your-base64-key>
+./agent-linux-amd64 -s <server-ip>:2048 -k <your-base64-key>
 ```
 
 The agent will:
-1. Connect to the server over WebSocket
+1. Connect to the server over QUIC/UDP
 2. Authenticate using the shared key
 3. Discover its local subnets and internet status
 4. Register with the server
@@ -134,7 +135,7 @@ Once registered, the server installs interception rules for the agent subnets an
 Add the `-b` flag to daemonize the agent:
 
 ```bash
-./agent-linux-amd64 -s <server-ip>:1024 -k <your-base64-key> -b
+./agent-linux-amd64 -s <server-ip>:2048 -k <your-base64-key> -b
 ```
 
 On Unix this uses `setsid` to detach from the terminal. On Windows it uses a detached process.
@@ -154,8 +155,7 @@ Instead of passing flags each time, create a JSON config file.
   "udp_port": 1081,
   "dns_port": 5300,
   "key": "<your-base64-key>",
-  "session_idle_minutes": 30,
-  "ws_path": "/ws"
+  "session_idle_minutes": 30
 }
 ```
 
@@ -168,7 +168,7 @@ sudo rosemary -c server.json
 ```json
 {
   "key": "<your-base64-key>",
-  "server_addr": "<server-ip>:1024",
+  "server_addr": "<server-ip>:2048",
   "mode": "agent"
 }
 ```
@@ -200,13 +200,13 @@ If the agent cannot reach the server (e.g. behind a strict firewall), use bind m
 **On the remote host:**
 
 ```bash
-./agent-linux-amd64 -m agent-bind -p 4444 -k <your-base64-key>
+./agent-linux-amd64 -m agent-bind -l 0.0.0.0:9001 -k <your-base64-key>
 ```
 
 **From the server REPL:**
 
 ```
-connect <remote-ip>:4444
+connect <remote-ip>:9001
 ```
 
 ---

@@ -111,7 +111,7 @@ Configure the server without restarting:
 | DNS proxy port | DNS intercept port |
 | Encryption key | AES-256 key (base64url) |
 | Session timeout | Idle session expiry in minutes |
-| WebSocket path | Agent WebSocket endpoint path |
+| Agent port | QUIC/UDP agent transport port |
 
 Changes take effect immediately. The new config can be saved to a file from the REPL.
 
@@ -135,7 +135,7 @@ A built-in terminal panel that streams the server REPL output in real time over 
 
 ## Real-Time Updates
 
-The dashboard connects to `/ws-dashboard` on load. The server pushes the full dashboard state every 200ms when there are changes, using a coalescing window to avoid flooding the browser during bursts of agent activity. No polling required.
+The dashboard connects to `/api/dashboard-ws` on load. The server pushes the full dashboard state every 200ms when there are changes, using a coalescing window to avoid flooding the browser during bursts of agent activity. No polling required.
 
 ---
 

@@ -27,50 +27,40 @@ Application traffic
   Transparent proxy listener   (server, userspace)
        |
        v
-  WebSocket connection         (gorilla/websocket)
+  QUIC/UDP agent transport     (default :2048/udp)
        |
        v
-  yamux multiplexer            (hashicorp/yamux)
+  RTN framed messages          (control + data envelopes)
        |
        v
-  AES-256-GCM messages         (encrypted JSON + binary)
+  AES-256-GCM payloads         (encrypted JSON + data)
        |
        v
   Agent                        (dials target, bridges data)
 ```
 
-### WebSocket
+### QUIC Transport
 
-All agent-to-server communication runs over a single persistent WebSocket connection. The `wsNetConn` adapter converts the WebSocket into a standard `net.Conn` so that yamux can layer on top of it.
+In standard mode the agent connects outbound to the server over QUIC/UDP. The default agent transport port is `2048`, configured with `-agent-port` on the server and `-s <server>:2048` on the agent.
 
-### yamux
+QUIC provides stream multiplexing and transport keepalive. Rosemary carries control messages and proxied data over transport streams.
 
-[yamux](https://github.com/hashicorp/yamux) multiplexes many independent streams over the single WebSocket connection. Each TCP connection being proxied gets its own yamux stream. This avoids head-of-line blocking and allows concurrent flows without opening multiple WebSocket connections.
+### Bind Transport
+
+In bind mode the agent listens on a TCP address, default `0.0.0.0:9001`, and the server connects with `connect <ip:port>`. Bind mode uses length-prefixed AES-GCM frames over TCP and is intended for networks where the server can reach the agent but the agent cannot connect outbound to the server.
 
 ### Encryption
 
-Every message is encrypted with AES-256-GCM before sending:
+Rosemary message payloads use AES-256-GCM:
 
 - Key: 32-byte random value shared between server and agent, base64url-encoded
-- Nonce: random per message
-- Framing: 4-byte big-endian length prefix followed by the encrypted payload
+- Nonce: random per encrypted message
+- Bind framing: 4-byte big-endian length prefix followed by encrypted payload
+- QUIC authentication: key-derived certificate material and HMAC token
 
 ### Compression
 
 When a data payload exceeds 256 bytes and DEFLATE compression reduces its size, the payload is compressed before encryption. The receiver detects and decompresses automatically.
-
----
-
-## Authentication
-
-When an agent connects over WebSocket, a challenge-response handshake runs before any data flows:
-
-1. Server generates a random nonce and encrypts it with the shared key
-2. Server sends the encrypted nonce to the agent
-3. Agent decrypts the nonce and encrypts it back
-4. Server verifies the response matches the original nonce
-
-If the response is wrong, the connection is closed immediately. This ensures only agents that know the shared key can register.
 
 ---
 
@@ -124,7 +114,7 @@ The server runs four listeners that handle intercepted traffic:
 - Accepts connections redirected by iptables
 - Reads original destination via `SO_ORIGINAL_DST`
 - Looks up which agent owns that destination subnet
-- Opens a yamux stream to the agent and sends a `connect` message
+- Sends a `connect` message to the agent
 - Bridges data bidirectionally
 
 ### UDP TPROXY (default :1081)
@@ -176,7 +166,7 @@ After registration the agent enters a loop processing server commands:
 | `reconnect` | Close and reconnect to the server |
 | `disconnect` | Exit |
 
-The agent also sends a `heartbeat` message every 10 seconds. If the connection drops, the agent reconnects with exponential backoff.
+The agent also sends a `heartbeat` message every 10 seconds. If the transport drops, the agent reconnects with exponential backoff.
 
 ---
 
@@ -184,8 +174,9 @@ The agent also sends a `heartbeat` message every 10 seconds. If the connection d
 
 In standard mode the agent connects outbound to the server. In bind mode the roles are reversed:
 
-1. Agent listens on a local TCP port
+1. Agent listens on a local TCP address
 2. Operator runs `connect <ip:port>` from the server REPL
-3. Server dials the agent and runs the same authentication and registration flow over the raw TCP connection with yamux on top
+3. Server dials the agent and exchanges encrypted frames over the TCP connection
+4. Agent registers normally after the server receives a valid decrypted `register` message
 
 This is useful when the agent host cannot reach the server directly but the server can reach the agent.

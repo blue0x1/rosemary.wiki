@@ -241,7 +241,7 @@ Requires `admin` scope. Gracefully shuts down the server.
 
 ```
 GET /api/dashboard-data            Current dashboard state (session auth)
-WS  /ws-dashboard                  Real-time push stream (session auth)
+WS  /api/dashboard-ws              Real-time push stream (session auth)
 ```
 
 Used by the web dashboard. Requires a valid session cookie, not a Bearer token.

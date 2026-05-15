@@ -8,10 +8,10 @@ The agent is a lightweight binary that runs on the remote host. It connects back
 
 ### Standard Mode (default)
 
-The agent connects outbound to the server over WebSocket.
+The agent connects outbound to the server over QUIC/UDP. The default server agent port is `2048`.
 
 ```bash
-./agent-linux-amd64 -s <server-ip>:1024 -k <key>
+./agent-linux-amd64 -s <server-ip>:2048 -k <key>
 ```
 
 ### Bind Mode
@@ -20,10 +20,10 @@ The agent listens on a local TCP port and waits for the server to dial in. Usefu
 
 ```bash
 # On the agent host
-./agent-linux-amd64 -m agent-bind -p 4444 -k <key>
+./agent-linux-amd64 -m agent-bind -l 0.0.0.0:9001 -k <key>
 
 # From the server REPL
-connect <agent-ip>:4444
+connect <agent-ip>:9001
 ```
 
 ### Background Mode
@@ -31,7 +31,7 @@ connect <agent-ip>:4444
 Daemonize the agent so it detaches from the terminal.
 
 ```bash
-./agent-linux-amd64 -s <server-ip>:1024 -k <key> -b
+./agent-linux-amd64 -s <server-ip>:2048 -k <key> -b
 ```
 
 On Unix this re-executes the binary with `setsid` and stdio redirected to `/dev/null`. On Windows it spawns a detached process.
@@ -42,10 +42,10 @@ On Unix this re-executes the binary with `setsid` and stdio redirected to `/dev/
 
 | Flag | Description |
 | --- | --- |
-| `-s`, `--server` | Server address, e.g. `<ip>:1024` |
+| `-s`, `--server` | Server agent transport address, e.g. `<ip>:2048` |
 | `-k`, `--key` | Base64url-encoded 32-byte AES-256 key |
 | `-m`, `--mode` | `agent` (default) or `agent-bind` |
-| `-p`, `--port` | Port to listen on in bind mode |
+| `-l`, `--listen` | Listen address for bind mode, default `0.0.0.0:9001` |
 | `-b`, `--background` | Run as background daemon |
 | `-c`, `--config` | Path to JSON config file |
 
@@ -56,7 +56,7 @@ On Unix this re-executes the binary with `setsid` and stdio redirected to `/dev/
 ```json
 {
   "key": "<base64url-key>",
-  "server_addr": "<server-ip>:1024",
+  "server_addr": "<server-ip>:2048",
   "mode": "agent"
 }
 ```
@@ -68,7 +68,7 @@ On Unix this re-executes the binary with `setsid` and stdio redirected to `/dev/
 
 ## PowerShell Agent (Invoke-Rosemary)
 
-`Invoke-Rosemary.ps1` is a pure PowerShell agent with **zero external dependencies**.
+`Invoke-Rosemary.ps1` supports outbound agent mode and bind mode. Bind mode works on legacy Windows PowerShell hosts. Outbound mode uses QUIC and requires PowerShell 7 on a .NET runtime where `System.Net.Quic` and libmsquic are available.
 
 ```powershell
 # Import
@@ -77,17 +77,20 @@ On Unix this re-executes the binary with `setsid` and stdio redirected to `/dev/
 # Help
 Invoke-Rosemary -Help
 
-# Agent mode (connects to server)
-Invoke-Rosemary -Mode agent -Server 192.168.1.10:1024 -Key YOUR_KEY
+Invoke-Rosemary -Mode agent -Server 192.168.1.10:2048 -Key YOUR_KEY
 
-# Bind mode (server connects to agent)
 Invoke-Rosemary -Mode agent-bind -Listen 0.0.0.0:9001 -Key YOUR_KEY
 
-# Run silently in background (hidden window)
-Invoke-Rosemary -Mode agent -Server 192.168.1.10:1024 -Key YOUR_KEY -Background
+Invoke-Rosemary -Mode agent -Server 192.168.1.10:2048 -Key YOUR_KEY -Background
 
-# Verbose output for diagnostics
-Invoke-Rosemary -Mode agent -Server 192.168.1.10:1024 -Key YOUR_KEY -Verbose
+Invoke-Rosemary -Mode agent -Server 192.168.1.10:2048 -Key YOUR_KEY -Verbose
+```
+
+Check QUIC support before using PowerShell outbound mode:
+
+```powershell
+[type]::GetType('System.Net.Quic.QuicConnection, System.Net.Quic') -ne $null
+[System.Net.Quic.QuicConnection]::IsSupported
 ```
 
 | Parameter | Description |
@@ -100,7 +103,7 @@ Invoke-Rosemary -Mode agent -Server 192.168.1.10:1024 -Key YOUR_KEY -Verbose
 | `-Background` | Relaunch as a hidden background process and return immediately |
 | `-Verbose` | Show connection and session diagnostic output |
 
-**Feature Parity:** All features from the Go agent are available: TCP/UDP forwarding, DNS resolution, ICMP ping and proxy, port scanning, ping sweep, subnet discovery, internet detection, heartbeat with auto-reconnect, and bind mode. Encryption uses AES-256-GCM implemented directly in PowerShell with no external crypto libraries required.
+If either QUIC check fails, use the Go Windows agent for outbound mode or run the PowerShell agent in `agent-bind` mode.
 
 ---
 
@@ -127,7 +130,7 @@ Before registering, the agent probes internet access by attempting a TCP dial to
 ## Heartbeat and Reconnect
 
 - The agent sends a `heartbeat` message to the server every 10 seconds
-- If the WebSocket connection drops, the agent reconnects automatically with exponential backoff
+- If the transport session drops, the agent reconnects automatically with exponential backoff
 - The server can also send a `reconnect` message to force the agent to reconnect
 - The server can send a `disconnect` message to tell the agent to exit
 

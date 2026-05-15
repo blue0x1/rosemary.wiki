@@ -36,6 +36,7 @@ sudo rosemary -config server.json
 | --- | --- |
 | `-key` | Base64url-encoded 32-byte AES-256 key |
 | `-port` | HTTP dashboard port (default 1024) |
+| `-agent-port` | QUIC/UDP agent transport port (default 2048) |
 | `-config` | Path to JSON config file |
 
 ---
@@ -45,6 +46,7 @@ sudo rosemary -config server.json
 | Service | Port |
 | --- | --- |
 | Web dashboard and REST API | 1024 |
+| QUIC agent transport | 2048/udp |
 | TCP transparent proxy | 1080 |
 | UDP TPROXY | 1081 |
 | DNS proxy | 5300 |
@@ -61,7 +63,7 @@ Handles all TCP connections redirected by iptables or WinDivert.
 
 - Recovers the original destination using `SO_ORIGINAL_DST`
 - Looks up which agent owns that subnet via longest-prefix match
-- Opens a yamux stream to the agent and sends a `connect` message
+- Opens an agent transport stream and sends a `connect` message
 - Bridges data bidirectionally until the connection closes
 
 ### UDP TPROXY (default :1081)
@@ -202,4 +204,4 @@ exit                            Shutdown server
 
 ## Real-Time Dashboard Updates
 
-The server pushes dashboard state to all connected browser clients over a WebSocket at `/ws-dashboard`. Updates are coalesced with a 200ms window to avoid flooding clients during bursts of agent activity.
+The server pushes dashboard state to all connected browser clients over a WebSocket at `/api/dashboard-ws`. Updates are coalesced with a 200ms window to avoid flooding clients during bursts of agent activity.

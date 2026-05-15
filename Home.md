@@ -13,10 +13,10 @@ Rosemary is a cross-platform transparent network tunneling platform. It deploys 
 ```
 Remote Host                        Server (runs as root)
 +-------------------+             +----------------------------+
-| Agent (no root)   |  WebSocket  | HTTP + REST API  :1024     |
-|                   +<----------->+ WS endpoint      /ws       |
+| Agent (no root)   |  QUIC/UDP   | Agent transport :2048/udp  |
+|                   +<----------->+ HTTP + REST API  :1024     |
 | - subnet discovery| AES-256-GCM | TCP proxy        :1080     |
-| - TCP forwarding  | yamux mux   | UDP TPROXY       :1081     |
+| - TCP forwarding  | RTN frames  | UDP TPROXY       :1081     |
 | - UDP forwarding  |             | DNS proxy        :5300     |
 | - DNS resolution  |             | ICMP interceptor           |
 | - ping sweep      |             | iptables / WinDivert       |
@@ -44,7 +44,7 @@ Or download pre-built binaries from the [Releases](https://github.com/blue0x1/ro
 | Page | Description |
 | --- | --- |
 | [Getting Started](Getting-Started) | Installation, first agent, config examples |
-| [Architecture](Architecture) | Transport layer, yamux stack, OS-level interception |
+| [Architecture](Architecture) | QUIC transport, bind mode, OS-level interception |
 | [Agent](Agent) | Modes, CLI flags, Invoke-Rosemary, subnet discovery, reconnect |
 | [Server](Server) | Proxy listeners, iptables rules, WinDivert, REPL |
 | [Protocol](Protocol) | Message types, encryption scheme, framing |
@@ -74,13 +74,15 @@ sudo rosemary -key <base64-key>
 **2. Run an agent on the remote host:**
 
 ```bash
-./agent-linux-amd64 -s <server-ip>:1024 -k <base64-key>
+./agent-linux-amd64 -s <server-ip>:2048 -k <base64-key>
 ```
 **3. PowerShell Agent:**
 
 ```powershell
-Invoke-Rosemary -Mode agent -Server <server-ip>:1024 -Key <base64-key>
+Invoke-Rosemary -Mode agent -Server <server-ip>:2048 -Key <base64-key>
 ```
+
+PowerShell outbound mode requires PowerShell 7 with .NET QUIC support. On legacy Windows PowerShell hosts, use `agent-bind` mode or the Go Windows agent.
 
 **4. Open the dashboard:**
 

@@ -1,18 +1,52 @@
 # Protocol
 
-This page describes the message protocol used between the server and agents, including encryption, framing, and all message types.
+This page describes the message protocol used between the server and agents, including transport, authentication, encryption, framing, and message types.
 
 ---
 
 ## Transport
 
-All messages are sent over a WebSocket connection. A `wsNetConn` adapter wraps the WebSocket as a `net.Conn`, allowing yamux to multiplex independent streams on top. Each proxied TCP connection gets its own yamux stream.
+Rosemary supports two agent transport modes:
+
+| Mode | Transport | Direction | Use case |
+| --- | --- | --- | --- |
+| `agent` | QUIC/UDP on the server agent port, default `2048` | Agent connects to server | Normal outbound agent mode |
+| `agent-bind` | Encrypted TCP frames | Server connects to agent | Environments where the server can reach the agent but the agent cannot reach the server |
+
+The HTTP dashboard and REST API stay on the HTTP port, default `1024`. The dashboard WebSocket is only for browser updates and is not the agent transport.
 
 ---
 
-## Framing
+## QUIC Agent Mode
 
-Each message is framed as:
+Outbound Go agents connect to the server with QUIC using the `rosemary-quic/1` ALPN. The server listens on `-agent-port`, default `2048/udp`.
+
+After the QUIC connection is established:
+
+1. The agent opens the control stream.
+2. The agent sends an HMAC authentication token derived from the shared key.
+3. The server verifies the token before accepting registration.
+4. Control messages and data envelopes flow over QUIC streams.
+
+The certificate material is deterministic from the shared key, and the client verifies the expected server certificate. This binds the QUIC session to the configured Rosemary key.
+
+---
+
+## Bind Mode
+
+Bind mode uses a TCP listener on the agent. The server connects with:
+
+```
+connect <agent-ip>:9001
+```
+
+Frames are length-prefixed and contain AES-GCM encrypted Rosemary messages. This mode is useful when the agent is reachable from the server but cannot initiate outbound UDP to the server.
+
+---
+
+## Message Framing
+
+Control messages are JSON objects carried inside transport envelopes. Bind-mode frames use:
 
 ```
 +-------------------+-----------------------------+
@@ -21,75 +55,50 @@ Each message is framed as:
   length prefix        AES-256-GCM ciphertext
 ```
 
-The 4-byte length prefix is a big-endian uint32 indicating the byte length of the encrypted payload that follows.
+The 4-byte length prefix is a big-endian uint32 indicating the byte length of the payload that follows.
 
 ---
 
 ## Encryption
 
-Every message payload is encrypted with AES-256-GCM before sending.
+Rosemary message payloads use AES-256-GCM.
 
 | Parameter | Value |
 | --- | --- |
 | Algorithm | AES-256-GCM |
 | Key size | 32 bytes |
-| Key encoding | Base64url, no padding |
+| Key encoding | Base64url |
 | Nonce | Random, 12 bytes, prepended to ciphertext |
-| Scope | Every message, independent nonce per message |
+| Scope | Independent nonce per encrypted message |
 
-The shared key is configured on both server and agent. There is no key exchange — the key must be distributed out of band.
+The shared key is configured on both server and agent. There is no key exchange; the key must be distributed out of band.
 
 ---
 
 ## Compression
 
-Data payloads may optionally be compressed with DEFLATE (`compress/flate`) before encryption:
+Data payloads may optionally be compressed with DEFLATE before encryption:
 
 - Only applied when payload size exceeds 256 bytes
 - Only applied when compression reduces the payload size
-- The receiver detects compression automatically from a flag in the message
-
----
-
-## Authentication Handshake
-
-Before any data flows, a challenge-response handshake authenticates the agent:
-
-```
-Server                          Agent
-  |                               |
-  |--- auth_challenge ----------->|   encrypted nonce
-  |                               |
-  |<-- auth_response -------------|   agent decrypts, re-encrypts nonce
-  |                               |
-  | (verify match, proceed)       |
-```
-
-If the response does not match, the connection is closed immediately.
+- The receiver detects compression from the message flag
 
 ---
 
 ## Message Format
 
-All messages are JSON objects encrypted as described above. Common fields:
+All control messages are JSON objects. Common fields:
 
 | Field | Description |
 | --- | --- |
 | `type` | Message type string |
-| `conn_id` | Connection identifier for stream routing |
+| `conn_id` | Connection identifier for routing data |
 | `original_agent_id` | Source agent for multi-hop relaying |
 | `target_agent_id` | Destination agent for multi-hop relaying |
 
 ---
 
 ## Message Types
-
-### Authentication
-
-| Type | Direction | Description |
-| --- | --- | --- |
-| `auth_challenge` | Server to Agent | Server sends encrypted nonce |
-| `auth_response` | Agent to Server | Agent decrypts and re-encrypts nonce |
 
 ### Registration
 
@@ -142,6 +151,7 @@ All messages are JSON objects encrypted as described above. Common fields:
 | Type | Direction | Description |
 | --- | --- | --- |
 | `start-agent-listener` | Server to Agent | Open a local TCP or UDP port forward on the agent |
+| `start-agent-listener-response` | Agent to Server | Result of listener startup |
 | `stop-agent-listener` | Server to Agent | Close a port forward |
 
 ### Reverse Forwards
