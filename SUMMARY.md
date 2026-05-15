@@ -25,3 +25,4 @@
 * [Reconnaissance](tutorials/reconnaissance.md)
 * [SOCKS5 Proxy](tutorials/socks5-proxy.md)
 * [Using Rosemary with Burp Suite](tutorials/using-rosemary-with-burp-suite.md)
+* [REST API Automation](tutorials/rest-api-automation.md)
