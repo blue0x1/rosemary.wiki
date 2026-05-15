@@ -74,7 +74,7 @@ curl -s -H "Authorization: Bearer $ROSEMARY_TOKEN" \
   | jq -r '.[] | "\(.id)\t\(.os)\t\(.subnets | join(","))"'
 ```
 
-Useful one-liner — list every agent that owns a specific subnet:
+Useful one-liner - list every agent that owns a specific subnet:
 
 ```bash
 curl -s -H "Authorization: Bearer $ROSEMARY_TOKEN" \
@@ -133,7 +133,7 @@ curl -s -X POST $ROSEMARY/api/v1/forwards \
   }' | jq
 ```
 
-Idempotent variant — check before adding:
+Idempotent variant - check before adding:
 
 ```bash
 exists=$(curl -s -H "Authorization: Bearer $ROSEMARY_TOKEN" \
@@ -238,7 +238,7 @@ for a in r.agents():
 
 ### Step 10 - Pipe Events to Telegram, Slack, and Discord
 
-Rosemary has no built-in webhook — but the REST API + a tiny watchdog script gives you the same thing. Poll `/api/v1/agents` every 2–5 minutes, diff against the last snapshot, and POST to your chat platform when a **new** agent shows up.
+Rosemary has no built-in webhook - but the REST API + a tiny watchdog script gives you the same thing. Poll `/api/v1/agents` every 2-5 minutes, diff against the last snapshot, and POST to your chat platform when a **new** agent shows up.
 
 #### Telegram
 
@@ -284,13 +284,13 @@ curl -s -X POST "$DISCORD_URL" \
   -d '{"content":"🌹 **New Rosemary agent**: agent-2 (linux, `192.168.10.0/24`)"}'
 ```
 
-#### Putting It Together — A Watchdog
+#### Putting It Together - A Watchdog
 
 The script below fetches `/api/v1/agents` on a fixed interval (`INTERVAL`, default 300s = 5 minutes), remembers which agent IDs it has already seen, and only fires a notification the first time a new agent appears. It needs nothing more than a `read`-scope token.
 
 ```bash
 #!/usr/bin/env bash
-# rosemary-watchdog.sh — notify Telegram/Slack/Discord on every new agent
+# rosemary-watchdog.sh - notify Telegram/Slack/Discord on every new agent
 set -euo pipefail
 : "${ROSEMARY:?}" "${ROSEMARY_TOKEN:?}"
 : "${TG_BOT_TOKEN:=}" "${TG_CHAT_ID:=}"
@@ -322,7 +322,7 @@ while true; do
     if ! grep -qx "$id" "$STATE_FILE"; then
       os=$(jq -r .os <<<"$row")
       subs=$(jq -r '.subnets | join(", ")' <<<"$row")
-      notify "🌹 New Rosemary agent: $id ($os — $subs)"
+      notify "🌹 New Rosemary agent: $id ($os - $subs)"
       echo "$id" >> "$STATE_FILE"
     fi
   done
@@ -341,14 +341,14 @@ INTERVAL=120 \
 ./rosemary-watchdog.sh
 ```
 
-The state file is the single source of truth — delete a line to "forget" an agent and get re-notified on its next appearance; delete the whole file to re-announce everything currently connected.
+The state file is the single source of truth - delete a line to "forget" an agent and get re-notified on its next appearance; delete the whole file to re-announce everything currently connected.
 
 ***
 
 ### Key Points
 
-* Always derive a scoped, short-TTL token for automation — don't bake the server key into scripts
+* Always derive a scoped, short-TTL token for automation - don't bake the server key into scripts
 * `/api/v1/cli` is the escape hatch for any REPL command without a dedicated endpoint
 * The dashboard WebSocket is the right tool when you need push instead of polling
 * All write endpoints are idempotent enough to safely re-run on connect events
-* Rosemary ships no native webhook — but a 30-line polling script can fan events out to Telegram, Slack, Discord, or anything else with an HTTP endpoint
+* Rosemary ships no native webhook - but a 30-line polling script can fan events out to Telegram, Slack, Discord, or anything else with an HTTP endpoint
